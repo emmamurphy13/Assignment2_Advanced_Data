@@ -1,0 +1,8 @@
+.DS_Store
+.ipynb_checkpoints/
+__pycache__/
+.drhorton_cache/
+*/Notebooks/.drhorton_cache/
+Data/logs/
+*/Data/logs/
+.env
