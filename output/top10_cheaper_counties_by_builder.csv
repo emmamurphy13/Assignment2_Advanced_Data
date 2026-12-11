@@ -1,0 +1,31 @@
+builder,county,county_fips,homes,cheaper_homes,new_median,existing_median,median_ratio,region,cheaper %
+D.R. Horton,"Baldwin County, AL",1003,120,120,194.0,318.0,0.61,South,100.0
+D.R. Horton,"Bay County, FL",12005,72,72,184.0,293.0,0.63,South,100.0
+D.R. Horton,"Walton County, FL",12131,56,56,196.0,493.0,0.4,South,100.0
+D.R. Horton,"Miami-Dade County, FL",12086,41,41,270.0,462.0,0.58,South,100.0
+D.R. Horton,"Glynn County, GA",13127,33,33,195.0,275.0,0.71,South,100.0
+D.R. Horton,"Gulf County, FL",12045,32,32,205.0,374.0,0.55,South,100.0
+D.R. Horton,"Sumter County, FL",12119,31,31,165.0,249.0,0.66,South,100.0
+D.R. Horton,"Multnomah County, OR",41051,30,30,246.0,307.0,0.8,West,100.0
+D.R. Horton,"Haywood County, NC",37087,26,26,196.0,272.0,0.72,South,100.0
+D.R. Horton,"Sarasota County, FL",12115,26,26,212.0,277.0,0.76,South,100.0
+Lennar,"Collin County, TX",48085,142,142,158.0,203.0,0.78,South,100.0
+Lennar,"Comal County, TX",48091,135,135,151.0,232.0,0.65,South,100.0
+Lennar,"Travis County, TX",48453,94,94,148.0,288.0,0.51,South,100.0
+Lennar,"Los Angeles County, CA",6037,93,93,372.0,610.0,0.61,West,100.0
+Lennar,"Nueces County, TX",48355,77,77,151.0,193.0,0.78,South,100.0
+Lennar,"Orange County, CA",6059,54,54,558.0,698.0,0.8,West,100.0
+Lennar,"King County, WA",53033,47,47,282.0,496.0,0.57,West,100.0
+Lennar,"Johnson County, TX",48251,44,44,153.0,180.0,0.85,South,100.0
+Lennar,"Placer County, CA",6061,43,43,291.0,357.0,0.82,West,100.0
+Lennar,"Snohomish County, WA",53061,42,42,314.0,388.0,0.81,West,100.0
+Toll Brothers,"Boulder County, CO",8013,20,19,321.0,387.0,0.83,West,95.0
+Toll Brothers,"Los Angeles County, CA",6037,38,31,545.0,610.0,0.89,West,81.6
+Toll Brothers,"Comal County, TX",48091,20,15,185.0,232.0,0.8,South,75.0
+Toll Brothers,"Flagler County, FL",12035,12,9,204.0,218.0,0.93,South,75.0
+Toll Brothers,"Travis County, TX",48453,14,10,226.0,288.0,0.79,South,71.4
+Toll Brothers,"Canyon County, ID",16027,33,23,255.0,264.0,0.96,West,69.7
+Toll Brothers,"Ada County, ID",16001,104,71,301.0,314.0,0.96,West,68.3
+Toll Brothers,"Davidson County, TN",47037,15,10,235.0,299.0,0.79,South,66.7
+Toll Brothers,"Clark County, WA",53011,13,8,295.0,306.0,0.96,West,61.5
+Toll Brothers,"Washoe County, NV",32031,33,20,308.0,340.0,0.91,West,60.6

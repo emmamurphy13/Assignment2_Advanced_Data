@@ -1,0 +1,8 @@
+build/
+.svelte-kit/
+dist/
+node_modules/
+package-lock.json
+
+# Data files written by notebooks/app/export_news_app_data.ipynb (kept compact)
+static/data/

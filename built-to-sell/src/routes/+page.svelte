@@ -1,0 +1,1263 @@
+<script>
+  import { base } from '$app/paths';
+  import ArticleHeader from '$lib/components/Article/ArticleHeader.svelte';
+  import Map from '$lib/components/Maps/Map.svelte';
+  import MapLayer from '$lib/components/Maps/MapLayer.svelte';
+  import Legend from '$lib/components/Maps/Legend.svelte';
+  import CountyCard from '$lib/components/Data/CountyCard.svelte';
+  import BarChart from '$lib/components/Data/BarChart.svelte';
+  import LineChart from '$lib/components/Data/LineChart.svelte';
+  import {
+    BUILDER_NAMES,
+    RATIO_BINS,
+    ratioColor,
+    ratioWords,
+    dollars,
+    count,
+    apDate,
+  } from '$lib/format.js';
+
+  let { data } = $props();
+  const countyMap = data.countyMap;
+  const states = data.states;
+  const counties = data.counties;
+  const regions = data.regions;
+  const regionShares = data.regionShares;
+  const trend = data.trend;
+  const meta = data.meta;
+
+  const SHARE_URL = 'https://emmamurphy13.github.io/built-to-sell/';
+  const SHARE_TEXT =
+    'Where the biggest homebuilders sell new homes for less than used ones';
+
+  // ---------- Map ----------
+  // Each county is shaded by the median new ÷ existing price per sq ft of the
+  // D.R. Horton and Lennar homes there: both together, or one builder.
+  // Toll Brothers is not shaded on the map (it is in each county's details panel).
+  const MAP_VIEWS = [
+    { key: 'all', label: 'Both builders' },
+    { key: 'drh', label: BUILDER_NAMES.drh },
+    { key: 'len', label: BUILDER_NAMES.len },
+  ];
+  const NO_COMPARISON_COLOR = '#f1eee6'; // counties with homes but no price comparison
+  let mapView = $state('all');
+
+  // Only counties where the chosen builder(s) have homes for sale
+  const viewFilter = $derived(['has', `n_${mapView}`]);
+
+  // A MapLibre color expression for a ratio, using the bins in format.js
+  function ratioStep(input) {
+    return [
+      'step',
+      input,
+      RATIO_BINS[0].color,
+      ...RATIO_BINS.slice(0, -1).flatMap((bin, i) => [
+        bin.max,
+        RATIO_BINS[i + 1].color,
+      ]),
+    ];
+  }
+
+  const countyFill = $derived([
+    'case',
+    ['==', ['typeof', ['get', `r_${mapView}`]], 'number'],
+    ratioStep(['get', `r_${mapView}`]),
+    NO_COMPARISON_COLOR,
+  ]);
+
+  // Totals for the counties currently shown
+  const mapStats = $derived.by(() => {
+    let shown = 0;
+    let homes = 0;
+    let compared = 0;
+    let cheaper = 0;
+    for (const f of countyMap.features) {
+      const p = f.properties;
+      if (p[`n_${mapView}`] == null) continue;
+      shown += 1;
+      homes += p[`n_${mapView}`];
+      compared += p[`m_${mapView}`] ?? 0;
+      cheaper += p[`k_${mapView}`] ?? 0;
+    }
+    return {
+      shown,
+      homes,
+      cheaper: compared ? Math.round((cheaper / compared) * 100) : null,
+    };
+  });
+
+  let mapWidth = $state(0); // the map's width and height, to keep the county box inside it
+  let mapHeight = $state(0);
+  let hovered = $state(null);
+  let pinned = $state(null);
+  let tipX = $state(0);
+  let tipY = $state(0);
+  let pinX = $state(0);
+  let pinY = $state(0);
+
+  function handleMousemove(e) {
+    if (!e.features?.length) return;
+    hovered = e.features[0].properties;
+    tipX = e.originalEvent.offsetX;
+    tipY = e.originalEvent.offsetY;
+  }
+
+  function handleMouseleave() {
+    hovered = null;
+  }
+
+  function handleClick(feature) {
+    pinned = feature.properties;
+    pinX = tipX;
+    pinY = tipY;
+  }
+
+  // A clicked county stays open until it's closed, so readers can reach its button
+  const shownCounty = $derived(pinned ?? hovered);
+  const shownX = $derived(pinned ? pinX : tipX);
+  const shownY = $derived(pinned ? pinY : tipY);
+
+  // What the county box calls the builders in the current view
+  const tipBuilderName = $derived(
+    mapView === 'all' ? 'national builder' : BUILDER_NAMES[mapView]
+  );
+
+  // Open a county: zoom the map to it and show its details below the map.
+  // `scrollTo` is the element to bring into view afterward.
+  function openCounty(fips, scrollTo = 'county-panel') {
+    const county = byFips[fips];
+    if (!county) return;
+    choose(county);
+    pinned = null;
+    requestAnimationFrame(() =>
+      document
+        .getElementById(scrollTo)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    );
+  }
+
+  // ---------- Where the builders are ----------
+  // The % of builder homes for sale in each region, next to the % of Americans
+  // there: all three builders together, or one builder
+  const SHARE_VIEWS = [
+    { key: 'all', label: 'All national builders', color: '#258f6e' },
+    { key: 'drh', label: BUILDER_NAMES.drh, color: '#257de0' },
+    { key: 'len', label: BUILDER_NAMES.len, color: '#f47230' },
+    { key: 'toll', label: BUILDER_NAMES.toll, color: '#7a5aa6' },
+  ];
+  let shareView = $state('all');
+  const shareViewInfo = $derived(SHARE_VIEWS.find((v) => v.key === shareView));
+
+  const shareSeries = $derived([
+    {
+      key: 'homes',
+      name: `Share of ${shareView === 'all' ? 'national builder' : shareViewInfo.label} homes for sale`,
+      color: shareViewInfo.color,
+    },
+    { key: 'population', name: 'Share of Americans', color: '#bdbdbd' },
+  ]);
+
+  // Regions from most to least building in the chosen view
+  const shareRows = $derived(
+    [...regionShares]
+      .sort((a, b) => b[shareView] - a[shareView] || b.all - a.all)
+      .map((r) => ({
+        label: r.region,
+        values: { homes: r[shareView], population: r.population },
+      }))
+  );
+
+  // ---------- Region chart ----------
+  const REGION_ORDER = ['Northeast', 'Midwest', 'South', 'West', 'All'];
+  const regionRows = REGION_ORDER.map((region) => {
+    const values = {};
+    for (const [code, name] of Object.entries(BUILDER_NAMES)) {
+      if (code === 'toll') continue;
+      const row = regions.find(
+        (r) => r.builder === name && r.region === region
+      );
+      values[code] =
+        row?.ratio == null ? null : Math.round((row.ratio - 1) * 100);
+    }
+    return { label: region === 'All' ? 'U.S.' : region, values };
+  }).filter((row) => Object.values(row.values).some((v) => v != null));
+
+  const builderSeries = [
+    { key: 'drh', name: 'D.R. Horton', color: '#257de0' },
+    { key: 'len', name: 'Lennar', color: '#f47230' },
+  ];
+
+  // ---------- Resale price trend chart ----------
+  const TREND_GROUPS = [
+    {
+      key: 'No D.R. Horton or Lennar homes',
+      name: 'None',
+      color: '#9c9c9c',
+    },
+    { key: 'Some', name: 'Some', color: '#84b9f3' },
+    { key: 'The most', name: 'Most', color: '#0e3d7e' },
+  ];
+  const trendSeries = $derived(
+    TREND_GROUPS.filter((g) => trend.series?.all?.[g.key]).map((g) => ({
+      name: g.name,
+      color: g.color,
+      values: trend.series.all[g.key],
+    }))
+  );
+
+  // ---------- County search on the map ----------
+  const byFips = Object.fromEntries(counties.map((c) => [c.f, c]));
+  const shapeByFips = Object.fromEntries(
+    countyMap.features.map((f) => [f.properties.f, f])
+  );
+
+  let query = $state('');
+  let selected = $state(null);
+  let activeIndex = $state(-1); // the highlighted suggestion, for arrow keys
+
+  // Every county can be searched. Names starting with the search come first.
+  const results = $derived.by(() => {
+    if (selected) return [];
+    const q = query.trim().toLowerCase();
+    if (q.length < 2) return [];
+    const starts = [];
+    const contains = [];
+    for (const c of counties) {
+      const name = c.name.toLowerCase();
+      if (name.startsWith(q)) starts.push(c);
+      else if (name.includes(q)) contains.push(c);
+    }
+    return [...starts, ...contains].slice(0, 8);
+  });
+
+  // All three builders' homes for sale in a county
+  const builderHomes = (county) =>
+    Object.values(county.b ?? {}).reduce((sum, b) => sum + (b.n ?? 0), 0);
+
+  function choose(county) {
+    selected = county;
+    query = county.name;
+    activeIndex = -1;
+    if (!shapeByFips[county.f]) loadOutlines();
+  }
+
+  function clearCounty() {
+    selected = null;
+    query = '';
+    activeIndex = -1;
+  }
+
+  function handleSearchKeydown(e) {
+    if (e.key === 'ArrowDown' && results.length) {
+      e.preventDefault();
+      activeIndex = (activeIndex + 1) % results.length;
+    } else if (e.key === 'ArrowUp' && results.length) {
+      e.preventDefault();
+      activeIndex = (activeIndex - 1 + results.length) % results.length;
+    } else if (e.key === 'Enter' && results.length) {
+      e.preventDefault();
+      openCounty(results[Math.max(activeIndex, 0)].f, 'map');
+    } else if (e.key === 'Escape') {
+      clearCounty();
+    }
+  }
+
+  // Outlines of counties that aren't shaded, loaded only when one is searched
+  let otherOutlines = $state(null);
+  let outlinesRequested = false;
+  async function loadOutlines() {
+    if (outlinesRequested) return;
+    outlinesRequested = true;
+    try {
+      const res = await fetch(`${base}/data/county_outlines.geojson`);
+      if (!res.ok) return;
+      const geo = await res.json();
+      otherOutlines = Object.fromEntries(
+        geo.features.map((f) => [f.properties.f, f])
+      );
+    } catch {
+      outlinesRequested = false; // try again next time
+    }
+  }
+
+  // The county's box [[west, south], [east, north]] for the map to zoom to
+  function boundsFor(county) {
+    if (!county.bb) return null;
+    const [west, south, east, north] = county.bb;
+    return [
+      [west, south],
+      [east, north],
+    ];
+  }
+
+  const focusBounds = $derived(selected ? boundsFor(selected) : null);
+
+  // The chosen county's outline, drawn on top of the map
+  const highlight = $derived.by(() => {
+    const shape =
+      selected && (shapeByFips[selected.f] ?? otherOutlines?.[selected.f]);
+    return { type: 'FeatureCollection', features: shape ? [shape] : [] };
+  });
+
+  // ---------- Top builder markets ----------
+  // The counties with the most D.R. Horton and Lennar activity, ranked two ways
+  const MIN_HOMES_FOR_SHARE = 50; // the share ranking skips counties with only a handful of builder homes
+  const RANKINGS = [
+    { key: 'homes', label: 'Most builder homes' },
+    { key: 'share', label: 'Biggest share of the market' },
+  ];
+  let ranking = $state('homes');
+
+  const marketRows = countyMap.features.map((f) => {
+    const p = f.properties;
+    const county = byFips[p.f];
+    return {
+      f: p.f,
+      name: p.nm,
+      homes: p.n_all,
+      ratio: p.r_all,
+      share: county?.share ?? null,
+      region: county?.region ?? '',
+    };
+  });
+
+  const topMarkets = $derived(
+    ranking === 'homes'
+      ? [...marketRows].sort((a, b) => b.homes - a.homes).slice(0, 10)
+      : marketRows
+          .filter((r) => r.homes >= MIN_HOMES_FOR_SHARE && r.share != null)
+          .sort((a, b) => b.share - a.share)
+          .slice(0, 10)
+  );
+
+  const trendMonth = (label) => apDate(label);
+  const signedPct = (v) =>
+    v == null
+      ? '–'
+      : v > 0
+        ? `+${v.toFixed(1)}%`
+        : v < 0
+          ? `−${(-v).toFixed(1)}%`
+          : '0%';
+</script>
+
+<svelte:window onclick={() => (pinned = null)} />
+
+<div class="container">
+  <div class="article-kicker">Housing</div>
+  <ArticleHeader
+    headline="Brand new, and cheaper: Where the biggest homebuilders undercut the resale market"
+    byline="Emma Ferrara"
+    pubDate="Dec. 9, 2026"
+  />
+
+  <div class="share-bar">
+    <a
+      href={`https://bsky.app/intent/compose?text=${encodeURIComponent(`${SHARE_TEXT} ${SHARE_URL}`)}`}
+      class="share-link">Bluesky</a
+    >
+    <a
+      href={`https://www.facebook.com/sharer/sharer.php?u=${SHARE_URL}`}
+      class="share-link">Facebook</a
+    >
+    <a
+      href={`https://www.linkedin.com/sharing/share-offsite/?url=${SHARE_URL}`}
+      class="share-link">LinkedIn</a
+    >
+    <a
+      href={`mailto:?subject=${encodeURIComponent(SHARE_TEXT)}&body=${SHARE_URL}`}
+      class="share-link">Email</a
+    >
+  </div>
+
+  {#if regionShares.length}
+    <section id="regions" class="regions-section">
+      <h2 class="section-headline">
+        The national builders are concentrated in the South
+      </h2>
+      <div class="filter-bar">
+        <span class="filter-label">Show:</span>
+        {#each SHARE_VIEWS as view (view.key)}
+          <button
+            class="filter-btn"
+            class:active={shareView === view.key}
+            aria-pressed={shareView === view.key}
+            onclick={() => (shareView = view.key)}>{view.label}</button
+          >
+        {/each}
+      </div>
+      <BarChart
+        subtitle="Share of builder homes for sale in each region, compared with the share of Americans who live there"
+        rows={shareRows}
+        series={shareSeries}
+        format={(v) => `${Math.round(v)}%`}
+        source="Source: D.R. Horton, Lennar and Toll Brothers websites; Census Bureau population estimates."
+      />
+    </section>
+  {/if}
+
+  <section id="map" class="map-section">
+    <h2 class="section-headline">
+      New homes vs. existing homes, county by county
+    </h2>
+
+    <Legend
+      title=""
+      mode="categorical"
+      items={RATIO_BINS.map((bin) => ({ color: bin.color, label: bin.label }))}
+    />
+
+    <div class="filter-bar">
+      <span class="filter-label">Show:</span>
+      {#each MAP_VIEWS as view (view.key)}
+        <button
+          class="filter-btn"
+          class:active={mapView === view.key}
+          aria-pressed={mapView === view.key}
+          onclick={() => {
+            mapView = view.key;
+            pinned = null;
+          }}
+        >
+          {view.label}
+        </button>
+      {/each}
+    </div>
+
+    <div class="stats-box">
+      <div class="stat">
+        <span class="stat-value"
+          >{mapStats.cheaper == null ? '–' : `${mapStats.cheaper}%`}</span
+        >
+        <span class="stat-label"
+          >of homes cheaper per sq ft than existing homes</span
+        >
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat">
+        <span class="stat-value">{count(mapStats.homes)}</span>
+        <span class="stat-label">homes for sale</span>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat">
+        <span class="stat-value">{count(mapStats.shown)}</span>
+        <span class="stat-label">counties</span>
+      </div>
+    </div>
+
+    <div
+      class="map-wrapper"
+      bind:clientWidth={mapWidth}
+      bind:clientHeight={mapHeight}
+    >
+      <Map
+        longitude={-96}
+        latitude={37.5}
+        zoom={3.3}
+        aspectRatio="16 / 10"
+        theme="positron"
+        fitBounds={[
+          [-124.8, 24.4],
+          [-66.9, 49.4],
+        ]}
+        credit="OpenFreeMap / OpenStreetMap contributors · Census Bureau · Builder websites · Realtor.com"
+        {focusBounds}
+        lockToFit
+        maxBounds={[
+          [-179, 10],
+          [-40, 74],
+        ]}
+      >
+        <MapLayer
+          id="counties"
+          type="fill"
+          data={countyMap}
+          paint={{
+            'fill-color': countyFill,
+            'fill-opacity': [
+              'interpolate',
+              ['linear'],
+              ['zoom'],
+              5,
+              0.9,
+              8,
+              0.55,
+            ],
+          }}
+          filter={viewFilter}
+          onMousemove={handleMousemove}
+          onMouseleave={handleMouseleave}
+          onClick={handleClick}
+        />
+        <MapLayer
+          id="county-lines"
+          type="line"
+          data={countyMap}
+          paint={{ 'line-color': '#ffffff', 'line-width': 0.5 }}
+          filter={viewFilter}
+        />
+        <MapLayer
+          id="state-lines"
+          type="line"
+          data={states}
+          paint={{
+            'line-color': '#4a4a4a',
+            'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 8, 1.4],
+          }}
+        />
+        <MapLayer
+          id="county-highlight"
+          type="line"
+          data={highlight}
+          paint={{ 'line-color': '#111111', 'line-width': 2.5 }}
+        />
+      </Map>
+
+      {#if shownCounty}
+        <div
+          class="tooltip"
+          class:is-pinned={pinned}
+          style:left="{Math.max(0, Math.min(shownX + 12, mapWidth - 312))}px"
+          style:top="{shownY > mapHeight / 2 ? shownY + 10 : shownY - 10}px"
+          style:transform={shownY > mapHeight / 2 ? 'translateY(-100%)' : null}
+          role="dialog"
+          tabindex="-1"
+          onclick={(e) => e.stopPropagation()}
+          onkeydown={(e) => e.key === 'Escape' && (pinned = null)}
+        >
+          {#if pinned}
+            <button
+              class="tooltip-close"
+              onclick={() => (pinned = null)}
+              aria-label="Close">✕</button
+            >
+          {/if}
+          <p class="tt-title">{shownCounty.nm}</p>
+          <dl class="tt-list">
+            <dt>Number of {tipBuilderName} homes on the market:</dt>
+            <dd>{count(shownCounty[`n_${mapView}`])}</dd>
+            <dt class="tt-group">Price per square foot:</dt>
+            <dd class="tt-group"></dd>
+            <dt class="tt-indent">Existing homes:</dt>
+            <dd>{dollars(shownCounty.ep)}</dd>
+            <dt class="tt-indent">
+              {tipBuilderName === 'national builder'
+                ? 'National builder'
+                : tipBuilderName} homes:
+            </dt>
+            <dd>{dollars(shownCounty[`pp_${mapView}`])}</dd>
+          </dl>
+          {#if pinned}
+            <button class="tt-link" onclick={() => openCounty(shownCounty.f)}
+              >County details ↓</button
+            >
+          {/if}
+        </div>
+      {/if}
+    </div>
+    <p class="map-note">
+      {#if meta}Builder homes as of {apDate(meta.scraped)}; existing homes, {apDate(
+          meta.realtor_month
+        )}.{/if}
+    </p>
+
+    <div class="map-search">
+      <label class="search-label" for="county-search">Find a county</label>
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="8.5" cy="8.5" r="5.5" />
+          <line x1="12.6" y1="12.6" x2="17" y2="17" />
+        </svg>
+        <input
+          id="county-search"
+          class="search-input"
+          type="text"
+          placeholder="Type any county name, e.g. Travis or Maricopa"
+          autocomplete="off"
+          role="combobox"
+          aria-expanded={results.length > 0}
+          aria-controls="county-results"
+          aria-activedescendant={activeIndex >= 0
+            ? `county-option-${results[activeIndex]?.f}`
+            : undefined}
+          bind:value={query}
+          oninput={() => {
+            selected = null;
+            activeIndex = -1;
+          }}
+          onkeydown={handleSearchKeydown}
+        />
+        {#if query}
+          <button
+            class="search-clear"
+            onclick={clearCounty}
+            aria-label="Clear the search">✕</button
+          >
+        {/if}
+        {#if results.length}
+          <ul id="county-results" class="search-results" role="listbox">
+            {#each results as county, i (county.f)}
+              <li
+                id="county-option-{county.f}"
+                role="option"
+                aria-selected={i === activeIndex}
+              >
+                <button
+                  class="search-result"
+                  class:active={i === activeIndex}
+                  tabindex="-1"
+                  onmouseenter={() => (activeIndex = i)}
+                  onclick={() => openCounty(county.f, 'map')}
+                >
+                  <span class="result-name">{county.name}</span>
+                  <span class="result-meta"
+                    >{builderHomes(county)
+                      ? `${count(builderHomes(county))} builder homes`
+                      : 'No builder homes'}</span
+                  >
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    </div>
+
+    {#if selected}
+      <div id="county-panel" class="county-panel">
+        <button class="panel-close" onclick={clearCounty}
+          >✕ Back to all counties</button
+        >
+        <CountyCard county={selected} />
+      </div>
+    {/if}
+  </section>
+
+  <div class="chart-block">
+    <BarChart
+      title="New homes vs. existing homes in the same county"
+      subtitle="Difference in the typical asking price per square foot"
+      rows={regionRows}
+      series={builderSeries}
+      format={(v) => (v > 0 ? `+${v}%` : v < 0 ? `−${-v}%` : '0%')}
+      leftNote="New homes cheaper"
+      rightNote="New homes pricier"
+      source="Source: D.R. Horton and Lennar websites; Realtor.com county inventory. Medians of each home's price per sq ft vs. its county's existing homes."
+    />
+  </div>
+
+  <section id="top-markets" class="markets-section">
+    <h2 class="section-headline">
+      The markets with the most national builder activity
+    </h2>
+    <div class="filter-bar">
+      <span class="filter-label">Rank by:</span>
+      {#each RANKINGS as r (r.key)}
+        <button
+          class="filter-btn"
+          class:active={ranking === r.key}
+          aria-pressed={ranking === r.key}
+          onclick={() => (ranking = r.key)}>{r.label}</button
+        >
+      {/each}
+    </div>
+    <div class="markets-scroll">
+      <table class="markets-table">
+        <thead>
+          <tr>
+            <th scope="col" class="rank">#</th>
+            <th scope="col" class="county-col">County</th>
+            <th scope="col" class="region-col">Region</th>
+            <th scope="col" class="num">Builder homes for sale</th>
+            <th scope="col" class="num">Share of all homes for sale</th>
+            <th scope="col" class="compare-col">
+              New vs. existing homes, per sq ft
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each topMarkets as row, i (row.f)}
+            <tr>
+              <td class="rank">{i + 1}</td>
+              <th scope="row" class="county-col">
+                <button
+                  class="county-link"
+                  onclick={() => openCounty(row.f, 'map')}>{row.name}</button
+                >
+                <span class="county-region">{row.region}</span>
+              </th>
+              <td class="region-col">{row.region}</td>
+              <td class="num">{count(row.homes)}</td>
+              <td class="num"
+                >{row.share == null ? '–' : `${row.share.toFixed(1)}%`}</td
+              >
+              <td class="compare-col">
+                <span class="dot" style:background={ratioColor(row.ratio)}
+                ></span>
+                {ratioWords(row.ratio)}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+    <p class="map-note">
+      Click a county to see it on the map.
+      {#if ranking === 'share'}Counties with at least {MIN_HOMES_FOR_SHARE} D.R. Horton
+        and Lennar homes for sale.{/if}
+      Source: builder websites; Realtor.com county inventory.
+    </p>
+  </section>
+
+  {#if trendSeries.length}
+    <div class="trend-chart">
+      <LineChart
+        title="Resale prices are falling where the big builders are busiest"
+        subtitle="Change in existing homes' asking price per square foot from a year earlier, in the typical county. Counties grouped by how many D.R. Horton and Lennar homes are for sale per 1,000 residents: none, some or the most."
+        labels={trend.months}
+        series={trendSeries}
+        reference={{ value: 0, label: 'No change' }}
+        format={signedPct}
+        formatTick={(t) => (t > 0 ? `+${t}%` : t < 0 ? `−${-t}%` : '0%')}
+        formatLabel={trendMonth}
+        source="Source: Realtor.com county inventory; builder websites. 'Most' is the top third of counties with D.R. Horton or Lennar homes. Each line is the median county's change."
+      />
+    </div>
+  {/if}
+</div>
+
+<style lang="scss">
+  @use '$lib/styles' as *;
+
+  .container {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0 var(--spacing-sm);
+  }
+
+  .article-kicker {
+    font-family: var(--font-sans);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-bold);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #3370b8;
+    margin: var(--spacing-md) 0 var(--spacing-xs);
+  }
+
+  .share-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-xs) 0 14px;
+    border-bottom: var(--border-width-thin) solid var(--color-border);
+    margin-bottom: var(--spacing-md);
+  }
+
+  .share-link {
+    font-family: var(--font-sans);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-medium-gray);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--color-dark);
+    }
+  }
+
+  .trend-chart {
+    margin-top: var(--spacing-xl);
+  }
+
+  .regions-section {
+    margin-top: var(--spacing-xl);
+    padding-top: var(--spacing-md);
+    border-top: 2px solid #258f6e;
+  }
+
+  .chart-block {
+    margin: var(--spacing-xl) 0 var(--spacing-md);
+  }
+
+  .map-section {
+    margin-top: var(--spacing-xl);
+    padding-top: var(--spacing-md);
+    border-top: 2px solid #258f6e;
+  }
+
+  .section-headline {
+    font-family: var(--font-sans);
+    font-size: 22px;
+    font-weight: var(--font-weight-bold);
+    color: #111;
+    line-height: var(--leading-heading);
+    margin: 0 0 var(--spacing-xs);
+  }
+
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+    flex-wrap: wrap;
+    margin: var(--spacing-xs) 0;
+  }
+
+  .filter-label {
+    font-family: var(--font-sans);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #555;
+  }
+
+  .filter-btn {
+    font-family: var(--font-sans);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 5px 14px;
+    border: 1.5px solid #bbb;
+    border-radius: 20px;
+    background: var(--color-white);
+    color: #444;
+    cursor: pointer;
+    transition:
+      background 0.15s,
+      color 0.15s,
+      border-color 0.15s;
+
+    &:hover {
+      border-color: #258f6e;
+      color: #258f6e;
+    }
+
+    &.active {
+      background: #258f6e;
+      color: var(--color-white);
+      border-color: #258f6e;
+    }
+  }
+
+  .stats-box {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    background: var(--color-light-gray);
+    border: 1.5px solid #ddd;
+    border-radius: 6px;
+    padding: 12px 20px;
+    margin-bottom: 12px;
+  }
+
+  .stat {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 2px;
+  }
+
+  .stat-value {
+    font-family: var(--font-sans);
+    font-size: 22px;
+    font-weight: var(--font-weight-bold);
+    color: #111;
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-medium-gray);
+  }
+
+  .stat-divider {
+    width: 1px;
+    height: 36px;
+    background: #ddd;
+    flex-shrink: 0;
+  }
+
+  .map-wrapper {
+    position: relative;
+  }
+
+  .tooltip {
+    position: absolute;
+    z-index: 10;
+    width: 300px;
+    max-width: calc(100% - 24px);
+    background: var(--color-white);
+    border: var(--border-width-thin) solid #ccc;
+    border-radius: 6px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+    padding: 10px 12px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.5;
+    color: #222;
+    pointer-events: none;
+
+    &.is-pinned {
+      pointer-events: auto;
+      padding-right: 28px;
+    }
+  }
+
+  .tooltip-close {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: #888;
+    font-size: 13px;
+  }
+
+  .tt-title {
+    margin: 0 0 6px;
+    padding-bottom: 6px;
+    border-bottom: var(--border-width-thin) solid #e2e2e2;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 16px;
+    font-weight: var(--font-weight-bold);
+    line-height: 1.25;
+  }
+
+  .tt-list {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 12px;
+    row-gap: 3px;
+    margin: 0;
+    font-size: 14px;
+
+    dt {
+      color: var(--color-text);
+    }
+
+    dd {
+      margin: 0;
+      text-align: right;
+      font-weight: var(--font-weight-bold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tt-group {
+      margin-top: 4px;
+    }
+
+    .tt-indent {
+      padding-left: 12px;
+    }
+  }
+
+  .tt-link {
+    display: block;
+    margin-top: 8px;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font: inherit;
+    font-weight: var(--font-weight-bold);
+    color: var(--color-accent);
+  }
+
+  .map-note {
+    font-family: var(--font-sans);
+    font-size: var(--font-size-sm);
+    line-height: var(--leading-caption);
+    color: var(--color-medium-gray);
+    margin: var(--spacing-xs) 0 0;
+  }
+
+  .markets-section {
+    margin-top: var(--spacing-xl);
+  }
+
+  .markets-scroll {
+    overflow-x: auto;
+    margin-top: var(--spacing-xs);
+  }
+
+  .markets-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+
+    th,
+    td {
+      padding: 12px 14px;
+      border-bottom: var(--border-width-thin) solid #e2e2e2;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th:first-child,
+    td:first-child {
+      padding-left: 0;
+    }
+
+    th:last-child,
+    td:last-child {
+      padding-right: 0;
+    }
+
+    thead th {
+      padding-top: 0;
+      font-size: var(--font-size-xs);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-medium-gray);
+      line-height: 1.3;
+      vertical-align: bottom;
+      border-bottom: 2px solid #ccc;
+    }
+
+    tbody th {
+      font-weight: var(--font-weight-bold);
+    }
+
+    .num {
+      text-align: right;
+    }
+
+    .rank {
+      width: 1.5em;
+      color: var(--color-medium-gray);
+    }
+
+    .county-col {
+      min-width: 11em;
+    }
+
+    td.compare-col {
+      white-space: nowrap;
+    }
+
+    .county-region {
+      display: none;
+    }
+  }
+
+  .county-link {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    font-weight: var(--font-weight-bold);
+    color: var(--color-dark);
+    text-align: left;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: #ccc;
+    text-underline-offset: 3px;
+
+    &:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  .dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 3px;
+  }
+
+  .map-search {
+    margin: var(--spacing-sm) 0 var(--spacing-xs);
+    max-width: 560px;
+  }
+
+  .search-label {
+    display: block;
+    margin-bottom: 6px;
+    font-family: var(--font-sans);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-bold);
+    text-transform: uppercase;
+    letter-spacing: var(--letter-spacing-wider);
+    color: var(--color-medium-gray);
+  }
+
+  .search-box {
+    position: relative;
+  }
+
+  .search-icon {
+    position: absolute;
+    top: 50%;
+    left: 14px;
+    width: 18px;
+    height: 18px;
+    transform: translateY(-50%);
+    fill: none;
+    stroke: #777;
+    stroke-width: 2;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+
+  .search-input {
+    width: 100%;
+    box-sizing: border-box;
+    height: 48px;
+    padding: 0 44px;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    color: #222;
+    background: var(--color-white);
+    border: 1.5px solid #cfcfcf;
+    border-radius: 24px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    outline: none;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+
+    &::placeholder {
+      color: #999;
+    }
+
+    &:focus {
+      border-color: #258f6e;
+      box-shadow: 0 0 0 3px rgba(37, 143, 110, 0.18);
+    }
+  }
+
+  .search-clear {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    width: 28px;
+    height: 28px;
+    transform: translateY(-50%);
+    border: none;
+    border-radius: 50%;
+    background: #eee;
+    cursor: pointer;
+    color: #555;
+    font-size: 12px;
+
+    &:hover {
+      background: #ddd;
+    }
+  }
+
+  .search-results {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 20;
+    list-style: none;
+    margin: 0;
+    padding: 6px 0;
+    background: var(--color-white);
+    border: var(--border-width-thin) solid #ddd;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  }
+
+  .search-result {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    width: 100%;
+    padding: 9px 16px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-family: var(--font-sans);
+    text-align: left;
+
+    &.active {
+      background: #eef6f2;
+    }
+  }
+
+  .result-name {
+    font-size: 15px;
+    color: #111;
+  }
+
+  .result-meta {
+    flex-shrink: 0;
+    font-size: var(--font-size-xs);
+    color: var(--color-medium-gray);
+  }
+
+  .county-panel {
+    margin-top: var(--spacing-sm);
+  }
+
+  .panel-close {
+    margin-bottom: var(--spacing-xs);
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-family: var(--font-sans);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-accent);
+  }
+
+  @include mobile {
+    .markets-table {
+      font-size: 13px;
+
+      th,
+      td {
+        padding: 10px 8px;
+      }
+
+      .rank {
+        display: none;
+      }
+
+      .county-col {
+        min-width: 8em;
+        padding-left: 0;
+      }
+
+      .region-col {
+        display: none;
+      }
+
+      .county-region {
+        display: block;
+        margin-top: 2px;
+        font-weight: var(--font-weight-normal);
+        color: var(--color-medium-gray);
+      }
+
+      td.compare-col {
+        white-space: normal;
+      }
+    }
+
+    .stats-box {
+      gap: 10px;
+      padding: 10px;
+    }
+
+    .stat-value {
+      font-size: 18px;
+    }
+  }
+</style>

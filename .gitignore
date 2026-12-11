@@ -1,8 +1,22 @@
 .DS_Store
 .ipynb_checkpoints/
 __pycache__/
-.drhorton_cache/
-*/Notebooks/.drhorton_cache/
-Data/logs/
-*/Data/logs/
 .env
+
+# D.R. Horton page cache (re-created automatically)
+notebooks/scrapers/.drhorton_cache/
+
+# Weekly update logs
+automation/logs/
+
+# Census boundary files are large; match_builders_to_counties.ipynb downloads them if missing
+raw_data/census/*.zip
+
+# Files for match_places_to_cdbg_recipients.ipynb are large (ACS tables about 18 MB each); the notebook downloads them if missing.
+# The folders themselves are kept (with a .gitkeep file) so the downloads have somewhere to go.
+raw_data/census/acs_2024/*.dat
+raw_data/census/bps_place/*.txt
+raw_data/hud/*.geojson
+
+# Realtor.com full county history is over 100 MB; build_county_table.ipynb and match_homes_to_existing_home_prices.ipynb download it if missing
+raw_data/realtor/RDC_Inventory_Core_Metrics_County_History.csv
