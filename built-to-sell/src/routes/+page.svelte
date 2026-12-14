@@ -10,8 +10,7 @@
   import {
     BUILDER_NAMES,
     RATIO_BINS,
-    STATE_HOMES_BINS,
-    STATE_PAY_BINS,
+    STATE_BLUES,
     ratioColor,
     ratioWords,
     dollars,
@@ -26,6 +25,7 @@
   const regions = data.regions;
   const regionShares = data.regionShares;
   const trend = data.trend;
+  const buildNow = data.buildNow;
   const meta = data.meta;
 
   const SHARE_URL = 'https://emmamurphy13.github.io/built-to-sell/';
@@ -142,6 +142,44 @@
   // Each state is shaded by one of two figures: D.R. Horton, Lennar and Toll
   // Brothers homes for sale per 100,000 residents (`h`), or construction
   // workers' median yearly pay (`p`).
+  // Builder homes view: states split at the middle state among those with
+  // national builder homes (the median homes per 100,000 residents). States
+  // with none fall in the light half.
+  const builderStateRates = states.features
+    .map((f) => f.properties)
+    .filter((p) => p.n > 0)
+    .map((p) => p.h)
+    .sort((a, b) => a - b);
+  const half = builderStateRates.length / 2;
+  const homesCutoff =
+    builderStateRates.length % 2
+      ? builderStateRates[Math.floor(half)]
+      : (builderStateRates[half - 1] + builderStateRates[half]) / 2;
+  const STATE_HOMES_BINS = [
+    {
+      max: homesCutoff,
+      color: STATE_BLUES[0],
+      label: 'Bottom half of states, or none',
+    },
+    { max: Infinity, color: STATE_BLUES[1], label: 'Top half of states' },
+  ];
+
+  // Pay view: states split at the middle state's construction pay (the
+  // median of all states and D.C.). The lower-paid half is dark.
+  const statePays = states.features
+    .map((f) => f.properties.p)
+    .filter((p) => p != null)
+    .sort((a, b) => a - b);
+  const payHalf = statePays.length / 2;
+  const payCutoff =
+    statePays.length % 2
+      ? statePays[Math.floor(payHalf)]
+      : (statePays[payHalf - 1] + statePays[payHalf]) / 2;
+  const STATE_PAY_BINS = [
+    { max: payCutoff, color: STATE_BLUES[1], label: 'Bottom half of states' },
+    { max: Infinity, color: STATE_BLUES[0], label: 'Top half of states' },
+  ];
+
   const STATE_VIEWS = [
     {
       key: 'h',
@@ -231,6 +269,23 @@
   const builderSeries = [
     { key: 'drh', name: 'D.R. Horton', color: '#257de0' },
     { key: 'len', name: 'Lennar', color: '#f47230' },
+  ];
+
+  // ---------- Build Now chart ----------
+  // % of cities and urban counties at risk of losing CDBG money under the
+  // Build Now Act (ROAD to Housing Act), with and without D.R. Horton or
+  // Lennar homes for sale, by region
+  const buildNowRows = buildNow.map((r) => ({
+    label: r.region === 'All' ? 'U.S.' : r.region,
+    values: { with: r.with, without: r.without },
+  }));
+  const buildNowSeries = [
+    {
+      key: 'with',
+      name: 'With D.R. Horton or Lennar homes for sale',
+      color: '#258f6e',
+    },
+    { key: 'without', name: 'Without them', color: '#bdbdbd' },
   ];
 
   // ---------- Resale price trend chart ----------
@@ -527,7 +582,7 @@
               <dt>National builder homes for sale:</dt>
               <dd>{count(hoveredState.n)}</dd>
               <dt>Per 100,000 residents:</dt>
-              <dd>{hoveredState.h.toFixed(1)}</dd>
+              <dd>{hoveredState.h?.toFixed(1)}</dd>
               <dt>Construction workers' pay:</dt>
               <dd>{dollars(hoveredState.p)}</dd>
             </dl>
@@ -855,6 +910,22 @@
       Source: builder websites; Realtor.com county inventory.
     </p>
   </section>
+
+  {#if buildNowRows.length}
+    <section id="build-now" class="map-section">
+      <h2 class="section-headline">
+        Places with the big builders are less likely to lose housing money under
+        the ROAD to Housing Act
+      </h2>
+      <BarChart
+        subtitle="Share of cities and urban counties at risk of losing 10% of their Community Development Block Grant money under the act's Build Now rule"
+        rows={buildNowRows}
+        series={buildNowSeries}
+        format={(v) => `${Math.round(v)}%`}
+        source="Source: HUD CDBG recipients, fiscal year 2024; Census Building Permits Survey; American Community Survey 2020–24; builder websites. With the 4% growth rule and the low-cost exemption applied; the vacancy, disaster and zoning exemptions are not."
+      />
+    </section>
+  {/if}
 
   {#if trendSeries.length}
     <div class="trend-chart">

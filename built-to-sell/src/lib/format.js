@@ -20,24 +20,10 @@ export const RATIO_BINS = [
 ];
 
 /**
- * State map colors: the same three blues on both views, darkest where the
- * builders build the most and where construction pay is lowest.
+ * State map colors: the same two blues on both views (light, dark), dark
+ * where the builders build the most and where construction pay is lowest.
  */
-const STATE_BLUES = ['#84b9f3', '#2370cd', '#0e3d7e'];
-
-/** State map: national builder homes for sale per 100,000 residents. */
-export const STATE_HOMES_BINS = [
-  { max: 5, color: STATE_BLUES[0], label: 'Under 5' },
-  { max: 15, color: STATE_BLUES[1], label: '5 to 15' },
-  { max: Infinity, color: STATE_BLUES[2], label: '15 or more' },
-];
-
-/** State map: construction workers' median yearly pay (darker = lower pay). */
-export const STATE_PAY_BINS = [
-  { max: 50000, color: STATE_BLUES[2], label: 'Under $50,000' },
-  { max: 60000, color: STATE_BLUES[1], label: '$50,000 to $60,000' },
-  { max: Infinity, color: STATE_BLUES[0], label: '$60,000 or more' },
-];
+export const STATE_BLUES = ['#84b9f3', '#0e3d7e'];
 
 /** The color for a new ÷ existing price ratio. */
 export function ratioColor(ratio) {

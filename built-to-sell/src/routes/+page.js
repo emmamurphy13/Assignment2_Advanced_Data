@@ -17,6 +17,7 @@ export async function load({ fetch }) {
     regions: ['regions.json', []],
     regionShares: ['region_shares.json', []],
     trend: ['price_trend.json', { months: [], series: {} }],
+    buildNow: ['build_now.json', []],
     meta: ['meta.json', null],
   };
 

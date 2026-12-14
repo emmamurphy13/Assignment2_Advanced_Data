@@ -1,0 +1,1 @@
+[{"region":"Northeast","with":19.0,"without":32.0,"n_with":27,"n_without":203},{"region":"Midwest","with":10.0,"without":8.0,"n_with":41,"n_without":185},{"region":"South","with":16.0,"without":21.0,"n_with":190,"n_without":169},{"region":"West","with":32.0,"without":48.0,"n_with":120,"n_without":196},{"region":"All","with":20.0,"without":28.0,"n_with":378,"n_without":753}]

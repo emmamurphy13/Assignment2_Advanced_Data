@@ -23,6 +23,7 @@ The data files in `static/data/` are written by `notebooks/app/export_news_app_d
 | `regions.json`            | Each builder's median ratio and share of homes cheaper, by Census region                                                                             |
 | `region_shares.json`      | The % of each builder's homes for sale in each Census region, and the % of Americans who live there                                                  |
 | `price_trend.json`        | Year-over-year change in existing homes' asking price per sq ft since 2019 (median county), by builder presence                                      |
+| `build_now.json`          | % of CDBG cities and urban counties at risk under the ROAD to Housing Act's Build Now rule, with and without D.R. Horton or Lennar homes, by region  |
 | `meta.json`               | Headline numbers and the dates of the latest scrape and Realtor.com month                                                                            |
 
 In `county_map.geojson`, `f` is the county code, `nm` its name and `ep` existing homes' price per sq ft; then, for each view (`all` = D.R. Horton and Lennar together, `drh`, `len`), `r_` median ratio (new ÷ existing), `n_` homes for sale, `m_` homes compared, `k_` homes cheaper and `pp_` median price per sq ft (e.g. `r_drh`). A builder's keys are missing where it has no homes.

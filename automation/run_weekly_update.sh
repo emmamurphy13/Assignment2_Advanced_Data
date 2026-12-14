@@ -11,6 +11,7 @@
 # Their typed "What this shows" text does not change; each notebook prints the dates of the data it used.
 
 ROOT="/Users/emmamurphy/dataProjects/Advanced/Assignment_2_Advanced_Data"  # the project folder
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"  # the scheduler starts with a bare PATH; geopandas' pyproj finds its map-projection files through Homebrew's `proj`
 JUPYTER="$ROOT/.venv/bin/jupyter"  # Jupyter from the project's environment
 LOG_DIR="$ROOT/automation/logs"  # where logs and scraper run copies go (not saved in git)
 TS="$(date +%Y-%m-%d_%H-%M-%S)"  # time stamp for this run's file names
