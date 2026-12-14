@@ -1,31 +1,31 @@
 builder,metro,homes,share_of_builder_homes %,construction_pay,construction_pay_vs_US,pay_rank_among_metros %
-D.R. Horton,"Dallas-Fort Worth-Arlington, TX",928,6.9,46304.0,0.87,19.0
-D.R. Horton,"Houston-The Woodlands-Sugar Land, TX",601,4.5,45356.0,0.85,15.0
-D.R. Horton,"Myrtle Beach-Conway-North Myrtle Beach, SC-NC",413,3.1,40759.0,0.77,4.0
-D.R. Horton,"Chicago-Naperville-Elgin, IL-IN-WI",399,3.0,69369.0,1.3,95.0
-D.R. Horton,"San Antonio-New Braunfels, TX",364,2.7,45100.0,0.85,13.0
-D.R. Horton,"Atlanta-Sandy Springs-Alpharetta, GA",364,2.7,45815.0,0.86,17.0
-D.R. Horton,"Austin-Round Rock-Georgetown, TX",335,2.5,48615.0,0.91,28.0
-D.R. Horton,"Tampa-St. Petersburg-Clearwater, FL",254,1.9,45967.0,0.86,18.0
-D.R. Horton,"Charlotte-Concord-Gastonia, NC-SC",224,1.7,44205.0,0.83,10.0
-D.R. Horton,"Minneapolis-St. Paul-Bloomington, MN-WI",207,1.5,69749.0,1.31,95.0
-Lennar,"Houston-The Woodlands-Sugar Land, TX",900,8.7,45356.0,0.85,15.0
-Lennar,"San Antonio-New Braunfels, TX",886,8.5,45100.0,0.85,13.0
-Lennar,"Phoenix-Mesa-Chandler, AZ",660,6.4,52227.0,0.98,43.0
-Lennar,"Dallas-Fort Worth-Arlington, TX",501,4.8,46304.0,0.87,19.0
-Lennar,"Austin-Round Rock-Georgetown, TX",366,3.5,48615.0,0.91,28.0
-Lennar,"Chicago-Naperville-Elgin, IL-IN-WI",244,2.4,69369.0,1.3,95.0
-Lennar,"Indianapolis-Carmel-Anderson, IN",244,2.4,53767.0,1.01,51.0
-Lennar,"Sacramento-Roseville-Folsom, CA",240,2.3,62257.0,1.17,83.0
-Lennar,"Minneapolis-St. Paul-Bloomington, MN-WI",238,2.3,69749.0,1.31,95.0
-Lennar,"Riverside-San Bernardino-Ontario, CA",230,2.2,56661.0,1.07,60.0
-Toll Brothers,"Boise City, ID",137,7.5,51232.0,0.96,40.0
-Toll Brothers,"Phoenix-Mesa-Chandler, AZ",119,6.5,52227.0,0.98,43.0
-Toll Brothers,"Dallas-Fort Worth-Arlington, TX",119,6.5,46304.0,0.87,19.0
-Toll Brothers,"Philadelphia-Camden-Wilmington, PA-NJ-DE-MD",111,6.1,61493.0,1.16,80.0
-Toll Brothers,"Houston-The Woodlands-Sugar Land, TX",110,6.0,45356.0,0.85,15.0
-Toll Brothers,"Atlanta-Sandy Springs-Alpharetta, GA",106,5.8,45815.0,0.86,17.0
-Toll Brothers,"Jacksonville, FL",95,5.2,48930.0,0.92,30.0
+D.R. Horton,"Dallas-Fort Worth-Arlington, TX",854,6.7,46304.0,0.87,19.0
+D.R. Horton,"Houston-The Woodlands-Sugar Land, TX",556,4.4,45356.0,0.85,15.0
+D.R. Horton,"Myrtle Beach-Conway-North Myrtle Beach, SC-NC",381,3.0,40759.0,0.77,4.0
+D.R. Horton,"Chicago-Naperville-Elgin, IL-IN-WI",371,2.9,69369.0,1.3,95.0
+D.R. Horton,"San Antonio-New Braunfels, TX",344,2.7,45100.0,0.85,13.0
+D.R. Horton,"Atlanta-Sandy Springs-Alpharetta, GA",329,2.6,45815.0,0.86,17.0
+D.R. Horton,"Austin-Round Rock-Georgetown, TX",307,2.4,48615.0,0.91,28.0
+D.R. Horton,"Tampa-St. Petersburg-Clearwater, FL",256,2.0,45967.0,0.86,18.0
+D.R. Horton,"Charlotte-Concord-Gastonia, NC-SC",229,1.8,44205.0,0.83,10.0
+D.R. Horton,"Minneapolis-St. Paul-Bloomington, MN-WI",216,1.7,69749.0,1.31,95.0
+Lennar,"Houston-The Woodlands-Sugar Land, TX",949,9.2,45356.0,0.85,15.0
+Lennar,"San Antonio-New Braunfels, TX",895,8.7,45100.0,0.85,13.0
+Lennar,"Phoenix-Mesa-Chandler, AZ",644,6.2,52227.0,0.98,43.0
+Lennar,"Dallas-Fort Worth-Arlington, TX",506,4.9,46304.0,0.87,19.0
+Lennar,"Austin-Round Rock-Georgetown, TX",360,3.5,48615.0,0.91,28.0
+Lennar,"Riverside-San Bernardino-Ontario, CA",246,2.4,56661.0,1.07,60.0
+Lennar,"Chicago-Naperville-Elgin, IL-IN-WI",235,2.3,69369.0,1.3,95.0
+Lennar,"Indianapolis-Carmel-Anderson, IN",234,2.3,53767.0,1.01,51.0
+Lennar,"Sacramento-Roseville-Folsom, CA",234,2.3,62257.0,1.17,83.0
+Lennar,"Minneapolis-St. Paul-Bloomington, MN-WI",225,2.2,69749.0,1.31,95.0
+Toll Brothers,"Boise City, ID",136,7.5,51232.0,0.96,40.0
+Toll Brothers,"Phoenix-Mesa-Chandler, AZ",121,6.7,52227.0,0.98,43.0
+Toll Brothers,"Dallas-Fort Worth-Arlington, TX",115,6.4,46304.0,0.87,19.0
+Toll Brothers,"Philadelphia-Camden-Wilmington, PA-NJ-DE-MD",112,6.2,61493.0,1.16,80.0
+Toll Brothers,"Houston-The Woodlands-Sugar Land, TX",106,5.9,45356.0,0.85,15.0
+Toll Brothers,"Atlanta-Sandy Springs-Alpharetta, GA",105,5.8,45815.0,0.86,17.0
+Toll Brothers,"Jacksonville, FL",94,5.2,48930.0,0.92,30.0
 Toll Brothers,"Austin-Round Rock-Georgetown, TX",74,4.1,48615.0,0.91,28.0
-Toll Brothers,"Los Angeles-Long Beach-Anaheim, CA",69,3.8,49171.0,0.92,32.0
-Toll Brothers,"Orlando-Kissimmee-Sanford, FL",58,3.2,44815.0,0.84,12.0
+Toll Brothers,"Orlando-Kissimmee-Sanford, FL",69,3.8,44815.0,0.84,12.0
+Toll Brothers,"Los Angeles-Long Beach-Anaheim, CA",67,3.7,49171.0,0.92,32.0
