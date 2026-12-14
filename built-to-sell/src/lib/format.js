@@ -19,6 +19,24 @@ export const RATIO_BINS = [
   { max: Infinity, color: '#c62f30', label: '20%+ pricier' },
 ];
 
+/** State map: national builder homes for sale per 100,000 residents (gray = none, blue = more). */
+export const STATE_HOMES_BINS = [
+  { max: 0.05, color: '#e3e3e3', label: 'None' },
+  { max: 5, color: '#84b9f3', label: 'Under 5' },
+  { max: 10, color: '#519ced', label: '5 to 10' },
+  { max: 15, color: '#2370cd', label: '10 to 15' },
+  { max: Infinity, color: '#0e3d7e', label: '15 or more' },
+];
+
+/** State map: construction workers' median yearly pay (darker orange = higher pay). */
+export const STATE_PAY_BINS = [
+  { max: 50000, color: '#f4a06c', label: 'Under $50,000' },
+  { max: 55000, color: '#ec7a3a', label: '$50,000 to $55,000' },
+  { max: 60000, color: '#cf5418', label: '$55,000 to $60,000' },
+  { max: 65000, color: '#a03f0f', label: '$60,000 to $65,000' },
+  { max: Infinity, color: '#6b2907', label: '$65,000 or more' },
+];
+
 /** The color for a new ÷ existing price ratio. */
 export function ratioColor(ratio) {
   if (ratio == null || Number.isNaN(ratio)) return '#bdbdbd';

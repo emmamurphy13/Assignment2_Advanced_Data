@@ -10,6 +10,8 @@
   import {
     BUILDER_NAMES,
     RATIO_BINS,
+    STATE_HOMES_BINS,
+    STATE_PAY_BINS,
     ratioColor,
     ratioWords,
     dollars,
@@ -134,6 +136,50 @@
         .getElementById(scrollTo)
         ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     );
+  }
+
+  // ---------- State map ----------
+  // Each state is shaded by one of two figures: D.R. Horton, Lennar and Toll
+  // Brothers homes for sale per 100,000 residents (`h`), or construction
+  // workers' median yearly pay (`p`).
+  const STATE_VIEWS = [
+    {
+      key: 'h',
+      label: 'National builder homes',
+      title: 'National builder homes for sale per 100,000 residents',
+      bins: STATE_HOMES_BINS,
+    },
+    {
+      key: 'p',
+      label: 'Construction pay',
+      title: "Construction workers' median yearly pay",
+      bins: STATE_PAY_BINS,
+    },
+  ];
+  let stateView = $state('h');
+  const stateViewInfo = $derived(STATE_VIEWS.find((v) => v.key === stateView));
+
+  // A MapLibre step expression: the color of the bin the state's value falls in
+  const stateFill = $derived([
+    'step',
+    ['get', stateView],
+    stateViewInfo.bins[0].color,
+    ...stateViewInfo.bins
+      .slice(0, -1)
+      .flatMap((bin, i) => [bin.max, stateViewInfo.bins[i + 1].color]),
+  ]);
+
+  let stateMapWidth = $state(0);
+  let stateMapHeight = $state(0);
+  let hoveredState = $state(null);
+  let stateTipX = $state(0);
+  let stateTipY = $state(0);
+
+  function handleStateMousemove(e) {
+    if (!e.features?.length) return;
+    hoveredState = e.features[0].properties;
+    stateTipX = e.originalEvent.offsetX;
+    stateTipY = e.originalEvent.offsetY;
   }
 
   // ---------- Where the builders are ----------
@@ -393,6 +439,107 @@
         format={(v) => `${Math.round(v)}%`}
         source="Source: D.R. Horton, Lennar and Toll Brothers websites; Census Bureau population estimates."
       />
+    </section>
+  {/if}
+
+  {#if states.features.length && states.features[0].properties.h !== undefined}
+    <section id="states" class="map-section">
+      <h2 class="section-headline">
+        National builder activity and construction pay, state by state
+      </h2>
+
+      <div class="filter-bar">
+        <span class="filter-label">Show:</span>
+        {#each STATE_VIEWS as view (view.key)}
+          <button
+            class="filter-btn"
+            class:active={stateView === view.key}
+            aria-pressed={stateView === view.key}
+            onclick={() => (stateView = view.key)}>{view.label}</button
+          >
+        {/each}
+      </div>
+
+      <Legend
+        title={stateViewInfo.title}
+        mode="categorical"
+        items={stateViewInfo.bins.map((bin) => ({
+          color: bin.color,
+          label: bin.label,
+        }))}
+      />
+
+      <div
+        class="map-wrapper"
+        bind:clientWidth={stateMapWidth}
+        bind:clientHeight={stateMapHeight}
+      >
+        <Map
+          longitude={-96}
+          latitude={37.5}
+          zoom={3.3}
+          aspectRatio="16 / 10"
+          theme="positron"
+          fitBounds={[
+            [-124.8, 24.4],
+            [-66.9, 49.4],
+          ]}
+          credit="OpenFreeMap / OpenStreetMap contributors · Census Bureau · Builder websites"
+          lockToFit
+          maxBounds={[
+            [-179, 10],
+            [-40, 74],
+          ]}
+        >
+          <MapLayer
+            id="state-fill"
+            type="fill"
+            data={states}
+            paint={{ 'fill-color': stateFill, 'fill-opacity': 0.9 }}
+            onMousemove={handleStateMousemove}
+            onMouseleave={() => (hoveredState = null)}
+            onClick={(feature) => (hoveredState = feature.properties)}
+          />
+          <MapLayer
+            id="state-fill-lines"
+            type="line"
+            data={states}
+            paint={{ 'line-color': '#ffffff', 'line-width': 1 }}
+          />
+        </Map>
+
+        {#if hoveredState}
+          <div
+            class="tooltip"
+            style:left="{Math.max(
+              0,
+              Math.min(stateTipX + 12, stateMapWidth - 312)
+            )}px"
+            style:top="{stateTipY > stateMapHeight / 2
+              ? stateTipY + 10
+              : stateTipY - 10}px"
+            style:transform={stateTipY > stateMapHeight / 2
+              ? 'translateY(-100%)'
+              : null}
+          >
+            <p class="tt-title">{hoveredState.nm}</p>
+            <dl class="tt-list">
+              <dt>National builder homes for sale:</dt>
+              <dd>{count(hoveredState.n)}</dd>
+              <dt>Per 100,000 residents:</dt>
+              <dd>{hoveredState.h.toFixed(1)}</dd>
+              <dt>Construction workers' pay:</dt>
+              <dd>{dollars(hoveredState.p)}</dd>
+            </dl>
+          </div>
+        {/if}
+      </div>
+      <p class="map-note">
+        {#if meta}Builder homes as of {apDate(meta.scraped)}.{/if}
+        Source: D.R. Horton, Lennar and Toll Brothers websites; Census Bureau population
+        estimates; American Community Survey 2020–24 (median earnings of full-time
+        construction and extraction workers).
+      </p>
     </section>
   {/if}
 

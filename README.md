@@ -92,7 +92,7 @@ Outputs
 From the matching notebooks:
 - output/builders_matched.csv: one row per home, all three builders, with county, metro area and how each home was matched (`county_method`). From `match_builders_to_counties.ipynb`.
 - output/top5_counties_by_builder.csv: the five counties with the most homes for sale for each builder. From `match_builders_to_counties.ipynb`.
-- output/counties_matched.csv, metros_matched.csv, acs_earnings_us_and_regions.csv: one row per county, one row per metro area, and U.S. and region earnings. From `build_county_table.ipynb`.
+- output/counties_matched.csv, metros_matched.csv, acs_earnings_us_and_regions.csv, states_matched.csv: one row per county, one row per metro area, U.S. and region earnings, and one row per state (builder homes per 100,000 residents and construction workers' median pay, for the app's state map). From `build_county_table.ipynb`.
 - output/builders_vs_existing_prices.csv: one row per home with its county's existing-home figures. From `match_homes_to_existing_home_prices.ipynb`.
 - output/builder_homes_by_week.csv, builder_price_changes_by_home.csv, builder_listing_turnover.csv: every home in every scrape; every home in two back-to-back scrapes with both prices; and homes leaving and joining. From `match_homes_across_weeks.ipynb`.
 - output/cdbg_recipients_matched.csv: one row per city and urban county that gets CDBG money directly, with its permits, Census figures and D.R. Horton and Lennar homes. From `match_places_to_cdbg_recipients.ipynb`.

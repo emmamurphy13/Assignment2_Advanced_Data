@@ -14,16 +14,16 @@ The page has no story text: just the headline, the graphics and their source lin
 
 The data files in `static/data/` are written by `notebooks/app/export_news_app_data.ipynb` in the analysis project (the one with the scrapers and matching notebooks). Nothing in this repository scrapes or analyzes data.
 
-| File                      | What it holds                                                                                                                        |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `county_map.geojson`      | The simplified outline of each county with D.R. Horton or Lennar homes, with its figures for both builders together and for each     |
-| `county_outlines.geojson` | The outline of every other county, loaded only when a reader searches for one                                                        |
-| `states.geojson`          | Each state's outline, for the state borders on the map                                                                               |
-| `counties.json`           | One record for every county (3,144): each builder's figures (empty if none), the county's Realtor.com resale figures and its map box |
-| `regions.json`            | Each builder's median ratio and share of homes cheaper, by Census region                                                             |
-| `region_shares.json`      | The % of each builder's homes for sale in each Census region, and the % of Americans who live there                                  |
-| `price_trend.json`        | Year-over-year change in existing homes' asking price per sq ft since 2019 (median county), by builder presence                      |
-| `meta.json`               | Headline numbers and the dates of the latest scrape and Realtor.com month                                                            |
+| File                      | What it holds                                                                                                                                        |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `county_map.geojson`      | The simplified outline of each county with D.R. Horton or Lennar homes, with its figures for both builders together and for each                     |
+| `county_outlines.geojson` | The outline of every other county, loaded only when a reader searches for one                                                                        |
+| `states.geojson`          | Each state's outline, for the state borders on the map, with its builder homes per 100,000 residents and construction workers' pay for the state map |
+| `counties.json`           | One record for every county (3,144): each builder's figures (empty if none), the county's Realtor.com resale figures and its map box                 |
+| `regions.json`            | Each builder's median ratio and share of homes cheaper, by Census region                                                                             |
+| `region_shares.json`      | The % of each builder's homes for sale in each Census region, and the % of Americans who live there                                                  |
+| `price_trend.json`        | Year-over-year change in existing homes' asking price per sq ft since 2019 (median county), by builder presence                                      |
+| `meta.json`               | Headline numbers and the dates of the latest scrape and Realtor.com month                                                                            |
 
 In `county_map.geojson`, `f` is the county code, `nm` its name and `ep` existing homes' price per sq ft; then, for each view (`all` = D.R. Horton and Lennar together, `drh`, `len`), `r_` median ratio (new ÷ existing), `n_` homes for sale, `m_` homes compared, `k_` homes cheaper and `pp_` median price per sq ft (e.g. `r_drh`). A builder's keys are missing where it has no homes.
 
