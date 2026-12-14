@@ -28,13 +28,17 @@ export const STATE_HOMES_BINS = [
   { max: Infinity, color: '#0e3d7e', label: '15 or more' },
 ];
 
-/** State map: construction workers' median yearly pay (darker orange = higher pay). */
+/**
+ * State map: construction workers' median yearly pay. Darker orange = lower
+ * pay, so the darkest states on both views are the ones that matter most
+ * to builders (the most homes, the cheapest labor).
+ */
 export const STATE_PAY_BINS = [
-  { max: 50000, color: '#f4a06c', label: 'Under $50,000' },
-  { max: 55000, color: '#ec7a3a', label: '$50,000 to $55,000' },
+  { max: 50000, color: '#6b2907', label: 'Under $50,000' },
+  { max: 55000, color: '#a03f0f', label: '$50,000 to $55,000' },
   { max: 60000, color: '#cf5418', label: '$55,000 to $60,000' },
-  { max: 65000, color: '#a03f0f', label: '$60,000 to $65,000' },
-  { max: Infinity, color: '#6b2907', label: '$65,000 or more' },
+  { max: 65000, color: '#ec7a3a', label: '$60,000 to $65,000' },
+  { max: Infinity, color: '#f4a06c', label: '$65,000 or more' },
 ];
 
 /** The color for a new ÷ existing price ratio. */
