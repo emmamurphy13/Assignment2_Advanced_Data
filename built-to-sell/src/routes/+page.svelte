@@ -521,9 +521,9 @@
         about two-thirds of his clients buy newly constructed homes.
       </p>
       <p>
-        The turn-key properties are in the suburbs and often have multi-year
-        warranties, granite countertops and mortgage rates that sit around 1.5
-        percentage points below the national average.
+        The turn-key properties Zhang’s clients are buying are in the suburbs
+        and often have multi-year warranties, granite countertops and mortgage
+        rates that sit around 1.5 percentage points below the national average.
       </p>
       <p>
         “One of my clients has been looking for a while, shopping between new
@@ -541,8 +541,8 @@
         National builders are mostly present in the South and they're the
         companies driving the mass construction of new homes in the South. D.R.
         Horton, the country's largest home builder, and its competitor, Lennar,
-        focus on first-time homebuyers. They're both present in Willson County
-        where Zhang sells homes.
+        focus on first-time homebuyers. They're both present in Williamson
+        County, where Zhang sells homes.
       </p>
     </ArticleBody>
   </div>
@@ -582,9 +582,11 @@
       </p>
       <p>
         But there are at least two serious problems. These builders are absent
-        from most markets in the North and prices are surging. An issue is also
-        emerging where national builders are present -- homeowners are
-        struggling to compete with new construction.
+        from most markets in the North, where inventory is scarce and prices are
+        surging. In sunbelt states, on the other hand, new home inventory is so
+        plentiful that homeowners who want to sell are struggling to compete
+        with new construction – which means home ownership may no longer be such
+        a compelling investment.
       </p>
     </ArticleBody>
   </div>
@@ -610,8 +612,8 @@
       <p>
         The ROAD to Housing Act passed this summer and was intended to tackle
         the housing shortage and lower real estate prices. The Build Now
-        provision is a key aspect that plans to take 10% of federal grant money
-        away from some towns.
+        provision is a key aspect of that legislation that aims to take 10% of
+        federal grant money away from some towns.
       </p>
       <p>
         Towns are at risk if they are below the median of towns when comparing
@@ -621,20 +623,20 @@
         this growth could be penalized.
       </p>
       <p>
-        There's no definitive way to know which cities are at risk but using
+        There's no definitive way to know which cities are at risk, but using
         permitting data over the last decade reveals that areas without national
         builders are at higher risk of getting funding taken away.
       </p>
       {#if buildNowBy.All}
         <p>
-          1,131 cities and urban counties that currently receive Community
-          Development Block Grant money, and will be vulnerable when the
+          1,131 cities and urban counties currently receive Community
+          Development Block Grant money and will be vulnerable when the
           provision goes into effect in 2029. 288 of those places would be at
           risk under the Build Now rule, when permitting data is substituted.
         </p>
         <p>
-          Of the places where D.R. Horton or Lennar have no homes for sale, {buildNowBy
-            .All.without}% are at risk, {pointsWord(
+          Of the places across the U.S. where D.R. Horton or Lennar have no
+          homes for sale, {buildNowBy.All.without}% are at risk, {pointsWord(
             buildNowBy.All.without - buildNowBy.All.with
           )} percentage points higher than where they do.
         </p>
@@ -661,15 +663,15 @@
   <div class="story-text">
     <ArticleBody>
       <p>
-        Having national builders in the North could be advantageous to their
-        housing markets but stricter building regulations and climate are often
-        reasons cited for holding these companies back from building. The ROAD
-        to Housing Act won't override municipal governments on their zoning
-        regulations but it does incentivize pro building zoning.
+        Having national builders in the North could be advantageous to its
+        housing markets, but stricter building regulations and climate are
+        reasons often cited for holding these companies back from building. The
+        ROAD to Housing Act won't override municipal governments on their zoning
+        regulations, but it does incentivize pro building zoning.
       </p>
       <p>
-        But other elements that draw national builders could be less easy to
-        change.
+        Other elements that draw national builders, however, could be less easy
+        to change.
       </p>
       <p>
         Of the 20 states with the most national builder homes per residents, 15
@@ -679,8 +681,8 @@
       <p>
         Construction workers in the South earn a median of $47,543 a year, the
         lowest of any region. Myrtle Beach is one of Horton's biggest markets
-        and is also in the bottom 4% of construction workers earnings -- workers
-        take home a median of $40,759 a year.
+        and is also in the bottom 4% of construction workers’ earnings --
+        workers take home a median of $40,759 a year.
       </p>
     </ArticleBody>
   </div>
