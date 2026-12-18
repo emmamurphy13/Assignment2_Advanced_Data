@@ -1,15 +1,16 @@
 <script>
   import { base } from '$app/paths';
   import ArticleHeader from '$lib/components/Article/ArticleHeader.svelte';
+  import ArticleBody from '$lib/components/Article/ArticleBody.svelte';
   import Map from '$lib/components/Maps/Map.svelte';
   import MapLayer from '$lib/components/Maps/MapLayer.svelte';
   import Legend from '$lib/components/Maps/Legend.svelte';
   import CountyCard from '$lib/components/Data/CountyCard.svelte';
   import BarChart from '$lib/components/Data/BarChart.svelte';
+  import DotPlot from '$lib/components/Data/DotPlot.svelte';
   import LineChart from '$lib/components/Data/LineChart.svelte';
   import {
     BUILDER_NAMES,
-    RATIO_BINS,
     STATE_BLUES,
     ratioColor,
     ratioWords,
@@ -33,38 +34,39 @@
     'Where the biggest homebuilders sell new homes for less than used ones';
 
   // ---------- Map ----------
-  // Each county is shaded by the median new ÷ existing price per sq ft of the
-  // D.R. Horton and Lennar homes there: both together, or one builder.
+  // Each county is shaded by how many D.R. Horton and Lennar homes are for
+  // sale there per 1,000 residents: both together, or one builder.
   // Toll Brothers is not shaded on the map (it is in each county's details panel).
   const MAP_VIEWS = [
     { key: 'all', label: 'Both builders' },
     { key: 'drh', label: BUILDER_NAMES.drh },
     { key: 'len', label: BUILDER_NAMES.len },
   ];
-  const NO_COMPARISON_COLOR = '#f1eee6'; // counties with homes but no price comparison
   let mapView = $state('all');
 
   // Only counties where the chosen builder(s) have homes for sale
   const viewFilter = $derived(['has', `n_${mapView}`]);
 
-  // A MapLibre color expression for a ratio, using the bins in format.js
-  function ratioStep(input) {
-    return [
-      'step',
-      input,
-      RATIO_BINS[0].color,
-      ...RATIO_BINS.slice(0, -1).flatMap((bin, i) => [
-        bin.max,
-        RATIO_BINS[i + 1].color,
-      ]),
-    ];
-  }
+  // The gradient: light green for a few homes per 1,000 residents, dark green
+  // for 0.5 or more. Most counties have under 0.5; the busiest have about 2.
+  const PER_1000_STOPS = [
+    { value: 0, color: '#e3f2ea' },
+    { value: 0.25, color: '#5fb48f' },
+    { value: 0.5, color: '#0f5a42' },
+  ];
+
+  // Homes for sale per 1,000 residents, as a MapLibre expression
+  const per1000 = $derived([
+    '/',
+    ['*', ['get', `n_${mapView}`], 1000],
+    ['get', 'pop'],
+  ]);
 
   const countyFill = $derived([
-    'case',
-    ['==', ['typeof', ['get', `r_${mapView}`]], 'number'],
-    ratioStep(['get', `r_${mapView}`]),
-    NO_COMPARISON_COLOR,
+    'interpolate',
+    ['linear'],
+    per1000,
+    ...PER_1000_STOPS.flatMap((stop) => [stop.value, stop.color]),
   ]);
 
   // Totals for the counties currently shown
@@ -159,9 +161,13 @@
     {
       max: homesCutoff,
       color: STATE_BLUES[0],
-      label: 'Bottom half of states, or none',
+      label: 'States with the least homes on the market from national builders',
     },
-    { max: Infinity, color: STATE_BLUES[1], label: 'Top half of states' },
+    {
+      max: Infinity,
+      color: STATE_BLUES[1],
+      label: 'States with the most homes on the market from national builders',
+    },
   ];
 
   // Pay view: states split at the middle state's construction pay (the
@@ -176,8 +182,16 @@
       ? statePays[Math.floor(payHalf)]
       : (statePays[payHalf - 1] + statePays[payHalf]) / 2;
   const STATE_PAY_BINS = [
-    { max: payCutoff, color: STATE_BLUES[1], label: 'Bottom half of states' },
-    { max: Infinity, color: STATE_BLUES[0], label: 'Top half of states' },
+    {
+      max: payCutoff,
+      color: STATE_BLUES[1],
+      label: 'States that pay construction workers below the median',
+    },
+    {
+      max: Infinity,
+      color: STATE_BLUES[0],
+      label: 'States that pay construction workers above the median',
+    },
   ];
 
   const STATE_VIEWS = [
@@ -221,8 +235,8 @@
   }
 
   // ---------- Where the builders are ----------
-  // The % of builder homes for sale in each region, next to the % of Americans
-  // there: all three builders together, or one builder
+  // The % of builder homes for sale in each region: all three builders
+  // together, or one builder
   const SHARE_VIEWS = [
     { key: 'all', label: 'All national builders', color: '#258f6e' },
     { key: 'drh', label: BUILDER_NAMES.drh, color: '#257de0' },
@@ -238,7 +252,6 @@
       name: `Share of ${shareView === 'all' ? 'national builder' : shareViewInfo.label} homes for sale`,
       color: shareViewInfo.color,
     },
-    { key: 'population', name: 'Share of Americans', color: '#bdbdbd' },
   ]);
 
   // Regions from most to least building in the chosen view
@@ -247,12 +260,12 @@
       .sort((a, b) => b[shareView] - a[shareView] || b.all - a.all)
       .map((r) => ({
         label: r.region,
-        values: { homes: r[shareView], population: r.population },
+        values: { homes: r[shareView] },
       }))
   );
 
   // ---------- Region chart ----------
-  const REGION_ORDER = ['Northeast', 'Midwest', 'South', 'West', 'All'];
+  const REGION_ORDER = ['Northeast', 'Midwest', 'South', 'West']; // no whole-U.S. bar
   const regionRows = REGION_ORDER.map((region) => {
     const values = {};
     for (const [code, name] of Object.entries(BUILDER_NAMES)) {
@@ -263,7 +276,7 @@
       values[code] =
         row?.ratio == null ? null : Math.round((row.ratio - 1) * 100);
     }
-    return { label: region === 'All' ? 'U.S.' : region, values };
+    return { label: region, values };
   }).filter((row) => Object.values(row.values).some((v) => v != null));
 
   const builderSeries = [
@@ -274,18 +287,48 @@
   // ---------- Build Now chart ----------
   // % of cities and urban counties at risk of losing CDBG money under the
   // Build Now Act (ROAD to Housing Act), with and without D.R. Horton or
-  // Lennar homes for sale, by region
-  const buildNowRows = buildNow.map((r) => ({
-    label: r.region === 'All' ? 'U.S.' : r.region,
-    values: { with: r.with, without: r.without },
-  }));
+  // Lennar homes for sale, by region, from the highest share at risk
+  // (without builder homes) to the lowest
+  const buildNowRows = buildNow
+    .filter((r) => r.region !== 'All')
+    .sort((a, b) => b.without - a.without)
+    .map((r) => ({
+      label: r.region,
+      values: { with: r.with, without: r.without },
+      counts: { with: r.n_with, without: r.n_without },
+    }));
+  // The Build Now figures the story's text quotes, by region (they change
+  // a little each week as the builders' homes come and go)
+  const buildNowBy = Object.fromEntries(
+    (buildNow ?? []).map((r) => [r.region, r])
+  );
+
+  // A number of percentage points in words for the story text: AP style
+  // spells out one through nine ("eight"), and uses figures from 10 up
+  const SMALL_NUMBERS = [
+    'zero',
+    'one',
+    'two',
+    'three',
+    'four',
+    'five',
+    'six',
+    'seven',
+    'eight',
+    'nine',
+  ];
+  function pointsWord(n) {
+    const rounded = Math.round(n);
+    return rounded >= 0 && rounded < 10 ? SMALL_NUMBERS[rounded] : `${rounded}`;
+  }
+
   const buildNowSeries = [
     {
       key: 'with',
       name: 'With D.R. Horton or Lennar homes for sale',
       color: '#258f6e',
     },
-    { key: 'without', name: 'Without them', color: '#bdbdbd' },
+    { key: 'without', name: 'Without them', color: '#9a9a9a' },
   ];
 
   // ---------- Resale price trend chart ----------
@@ -471,6 +514,39 @@
     >
   </div>
 
+  <div class="story-text">
+    <ArticleBody>
+      <p>
+        William Zhang is a real estate agent in Austin, Texas. He estimates
+        about two-thirds of his clients buy newly constructed homes.
+      </p>
+      <p>
+        The turn-key properties are in the suburbs and often have multi-year
+        warranties, granite countertops and mortgage rates that sit around 1.5
+        percentage points below the national average.
+      </p>
+      <p>
+        “One of my clients has been looking for a while, shopping between new
+        construction homes and older homes,” said Zhang, noting that the
+        existing homes are often in more desirable locations. “But at the end of
+        the day, he really cares about the monthly payment, and he cares about
+        the quality of the home. So that's why he decided new construction homes
+        are just better for him.”
+      </p>
+      <p>
+        Zhang's customers don't have to be rich to afford them, they're just
+        lucky to live in the right place.
+      </p>
+      <p>
+        National builders are mostly present in the South and they're the
+        companies driving the mass construction of new homes in the South. D.R.
+        Horton, the country's largest home builder, and its competitor, Lennar,
+        focus on first-time homebuyers. They're both present in Willson County
+        where Zhang sells homes.
+      </p>
+    </ArticleBody>
+  </div>
+
   {#if regionShares.length}
     <section id="regions" class="regions-section">
       <h2 class="section-headline">
@@ -488,19 +564,131 @@
         {/each}
       </div>
       <BarChart
-        subtitle="Share of builder homes for sale in each region, compared with the share of Americans who live there"
+        subtitle="Share of builder homes for sale in each region"
         rows={shareRows}
         series={shareSeries}
         format={(v) => `${Math.round(v)}%`}
-        source="Source: D.R. Horton, Lennar and Toll Brothers websites; Census Bureau population estimates."
+        source="Source: D.R. Horton, Lennar and Toll Brothers websites."
       />
     </section>
   {/if}
 
+  <div class="story-text">
+    <ArticleBody>
+      <p>
+        These builders function in a way that keeps the housing market working.
+        When there's demand, they build and increase supply. As a result prices
+        go down.
+      </p>
+      <p>
+        But there are at least two serious problems. These builders are absent
+        from most markets in the North and prices are surging. An issue is also
+        emerging where national builders are present -- homeowners are
+        struggling to compete with new construction.
+      </p>
+    </ArticleBody>
+  </div>
+
+  {#if trendSeries.length}
+    <div class="trend-chart">
+      <LineChart
+        title="Resale prices are falling where the big builders are busiest"
+        subtitle="Change in existing homes' asking price per square foot from a year earlier. Counties are grouped by how many D.R. Horton and Lennar homes are for sale per 1,000 residents: none, some or the most."
+        labels={trend.months}
+        series={trendSeries}
+        reference={{ value: 0, label: 'No change' }}
+        format={signedPct}
+        formatTick={(t) => (t > 0 ? `+${t}%` : t < 0 ? `−${-t}%` : '0%')}
+        formatLabel={trendMonth}
+        source="Source: Realtor.com county inventory; builder websites. 'Most' is the top third of counties with D.R. Horton or Lennar homes. Each line is the median county's change."
+      />
+    </div>
+  {/if}
+
+  <div class="story-text">
+    <ArticleBody>
+      <p>
+        The ROAD to Housing Act passed this summer and was intended to tackle
+        the housing shortage and lower real estate prices. The Build Now
+        provision is a key aspect that plans to take 10% of federal grant money
+        away from some towns.
+      </p>
+      <p>
+        Towns are at risk if they are below the median of towns when comparing
+        their growth in housing units from the past five years to the five years
+        prior. The basic idea is that housing unit growth should be accelerating
+        over the second half of the decade and that cities in the bottom half of
+        this growth could be penalized.
+      </p>
+      <p>
+        There's no definitive way to know which cities are at risk but using
+        permitting data over the last decade reveals that areas without national
+        builders are at higher risk of getting funding taken away.
+      </p>
+      {#if buildNowBy.All}
+        <p>
+          1,131 cities and urban counties that currently receive Community
+          Development Block Grant money, and will be vulnerable when the
+          provision goes into effect in 2029. 288 of those places would be at
+          risk under the Build Now rule, when permitting data is substituted.
+        </p>
+        <p>
+          Of the places where D.R. Horton or Lennar have no homes for sale, {buildNowBy
+            .All.without}% are at risk, {pointsWord(
+            buildNowBy.All.without - buildNowBy.All.with
+          )} percentage points higher than where they do.
+        </p>
+      {/if}
+    </ArticleBody>
+  </div>
+
+  {#if buildNowRows.length}
+    <section id="build-now" class="map-section">
+      <h2 class="section-headline">
+        The ROAD to Housing Act could punish places without national builders
+      </h2>
+      <DotPlot
+        subtitle="Share of cities and urban counties at risk of losing 10% of their Community Development Block Grant money under the act's Build Now rule"
+        rows={buildNowRows}
+        series={buildNowSeries}
+        format={(v) => `${Math.round(v)}%`}
+        countLabel="places"
+        source="Source: HUD CDBG recipients, fiscal year 2024; Census Building Permits Survey; American Community Survey 2020–24; builder websites. With the 4% growth rule and the low-cost exemption applied; the vacancy, disaster and zoning exemptions are not."
+      />
+    </section>
+  {/if}
+
+  <div class="story-text">
+    <ArticleBody>
+      <p>
+        Having national builders in the North could be advantageous to their
+        housing markets but stricter building regulations and climate are often
+        reasons cited for holding these companies back from building. The ROAD
+        to Housing Act won't override municipal governments on their zoning
+        regulations but it does incentivize pro building zoning.
+      </p>
+      <p>
+        But other elements that draw national builders could be less easy to
+        change.
+      </p>
+      <p>
+        Of the 20 states with the most national builder homes per residents, 15
+        of them pay their construction workers below the median of all states
+        for the occupation.
+      </p>
+      <p>
+        Construction workers in the South earn a median of $47,543 a year, the
+        lowest of any region. Myrtle Beach is one of Horton's biggest markets
+        and is also in the bottom 4% of construction workers earnings -- workers
+        take home a median of $40,759 a year.
+      </p>
+    </ArticleBody>
+  </div>
+
   {#if states.features.length && states.features[0].properties.h !== undefined}
     <section id="states" class="map-section">
       <h2 class="section-headline">
-        National builder activity and construction pay, state by state
+        Builders often build where construction labor is cheapest
       </h2>
 
       <div class="filter-bar">
@@ -599,14 +787,17 @@
   {/if}
 
   <section id="map" class="map-section">
-    <h2 class="section-headline">
-      New homes vs. existing homes, county by county
-    </h2>
+    <h2 class="section-headline">Are national builders in your county?</h2>
 
     <Legend
-      title=""
-      mode="categorical"
-      items={RATIO_BINS.map((bin) => ({ color: bin.color, label: bin.label }))}
+      title="Homes for sale from national builders per 1,000 residents"
+      mode="continuous"
+      stops={PER_1000_STOPS}
+      ticks={[
+        { value: 0, label: '0' },
+        { value: 0.25, label: '0.25' },
+        { value: 0.5, label: '0.5 or more' },
+      ]}
     />
 
     <div class="filter-bar">
@@ -738,6 +929,12 @@
           <dl class="tt-list">
             <dt>Number of {tipBuilderName} homes on the market:</dt>
             <dd>{count(shownCounty[`n_${mapView}`])}</dd>
+            <dt>Per 1,000 residents:</dt>
+            <dd>
+              {((shownCounty[`n_${mapView}`] / shownCounty.pop) * 1000).toFixed(
+                2
+              )}
+            </dd>
             <dt class="tt-group">Price per square foot:</dt>
             <dd class="tt-group"></dd>
             <dt class="tt-indent">Existing homes:</dt>
@@ -837,7 +1034,7 @@
 
   <div class="chart-block">
     <BarChart
-      title="New homes vs. existing homes in the same county"
+      title="In the South and West, buying a new home is often cheaper"
       subtitle="Difference in the typical asking price per square foot"
       rows={regionRows}
       series={builderSeries}
@@ -910,38 +1107,6 @@
       Source: builder websites; Realtor.com county inventory.
     </p>
   </section>
-
-  {#if buildNowRows.length}
-    <section id="build-now" class="map-section">
-      <h2 class="section-headline">
-        Places with the big builders are less likely to lose housing money under
-        the ROAD to Housing Act
-      </h2>
-      <BarChart
-        subtitle="Share of cities and urban counties at risk of losing 10% of their Community Development Block Grant money under the act's Build Now rule"
-        rows={buildNowRows}
-        series={buildNowSeries}
-        format={(v) => `${Math.round(v)}%`}
-        source="Source: HUD CDBG recipients, fiscal year 2024; Census Building Permits Survey; American Community Survey 2020–24; builder websites. With the 4% growth rule and the low-cost exemption applied; the vacancy, disaster and zoning exemptions are not."
-      />
-    </section>
-  {/if}
-
-  {#if trendSeries.length}
-    <div class="trend-chart">
-      <LineChart
-        title="Resale prices are falling where the big builders are busiest"
-        subtitle="Change in existing homes' asking price per square foot from a year earlier, in the typical county. Counties grouped by how many D.R. Horton and Lennar homes are for sale per 1,000 residents: none, some or the most."
-        labels={trend.months}
-        series={trendSeries}
-        reference={{ value: 0, label: 'No change' }}
-        format={signedPct}
-        formatTick={(t) => (t > 0 ? `+${t}%` : t < 0 ? `−${-t}%` : '0%')}
-        formatLabel={trendMonth}
-        source="Source: Realtor.com county inventory; builder websites. 'Most' is the top third of counties with D.R. Horton or Lennar homes. Each line is the median county's change."
-      />
-    </div>
-  {/if}
 </div>
 
 <style lang="scss">
@@ -983,6 +1148,26 @@
 
     &:hover {
       color: var(--color-dark);
+    }
+  }
+
+  /* The story's writing: a larger serif font, so it reads as the article
+     and not as part of the charts (which use the sans-serif font) */
+  .story-text {
+    max-width: 680px;
+    margin: var(--spacing-xl) 0;
+  }
+
+  .story-text :global(.article-body) {
+    font-family: var(--font-serif);
+    font-size: var(--font-size-lg);
+    line-height: 1.65;
+    color: #222;
+  }
+
+  @include tablet {
+    .story-text :global(.article-body) {
+      font-size: var(--font-size-xl);
     }
   }
 

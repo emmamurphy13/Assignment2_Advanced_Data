@@ -12,11 +12,9 @@ export const BUILDER_NAMES = {
 
 /** Colors for new-vs-existing price bins (blue = cheaper, red = pricier, gray = about the same). */
 export const RATIO_BINS = [
-  { max: 0.8, color: '#1757ac', label: '20%+ cheaper' },
-  { max: 0.95, color: '#6aabf1', label: '5–20% cheaper' },
+  { max: 0.95, color: '#1757ac', label: 'Cheaper' },
   { max: 1.05, color: '#bdbdbd', label: 'About the same' },
-  { max: 1.2, color: '#f08a8a', label: '5–20% pricier' },
-  { max: Infinity, color: '#c62f30', label: '20%+ pricier' },
+  { max: Infinity, color: '#c62f30', label: 'Pricier' },
 ];
 
 /**

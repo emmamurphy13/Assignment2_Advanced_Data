@@ -95,7 +95,7 @@ USAGE EXAMPLE:
   <div class="chart-wrap" bind:this={wrap}>
     <svg
       {width}
-      height={height + 22}
+      height={height + 30}
       role="img"
       aria-label={title || 'Bar chart'}
     >
@@ -160,12 +160,12 @@ USAGE EXAMPLE:
         y2={height - rowGap + 4}
       />
       {#if leftNote && min < 0}
-        <text class="axis-note" x={x(0) - 6} y={height + 8} text-anchor="end"
+        <text class="axis-note" x={x(0) - 6} y={height + 14} text-anchor="end"
           >← {leftNote}</text
         >
       {/if}
       {#if rightNote && max > 0}
-        <text class="axis-note" x={x(0) + 6} y={height + 8} text-anchor="start"
+        <text class="axis-note" x={x(0) + 6} y={height + 14} text-anchor="start"
           >{rightNote} →</text
         >
       {/if}
@@ -260,8 +260,9 @@ USAGE EXAMPLE:
   }
 
   .axis-note {
-    font-size: 11px;
-    fill: var(--color-medium-gray);
+    font-size: 14px;
+    font-weight: 700;
+    fill: var(--color-text);
   }
 
   .chart-tooltip {

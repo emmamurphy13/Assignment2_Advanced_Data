@@ -3,12 +3,14 @@
 #   1. Runs the three homebuilder scrapers (D.R. Horton, Lennar, Toll Brothers) at the same time.
 #      Each saves its latest CSV and a dated archive copy in raw_data/<builder>/.
 #   2. Runs the five matching notebooks, in order (each needs the ones before).
-#   3. Runs the five analysis notebooks.
+#   3. Runs the three analysis notebooks.
 #   4. Saves a dated, compressed copy of every output/*.csv in output/archive/<date>/.
 #   5. Runs the export notebook, which rewrites the news app's data files in built-to-sell/static/data/.
-#      The app's live site only changes once those files are committed and pushed.
+#   6. If the export worked, commits this week's data (app data, output tables, scrapes, Realtor.com month copies)
+#      and pushes it to GitHub, which rebuilds the live site. Nothing else is committed: notebooks, app code
+#      and anything else you've changed by hand stay uncommitted for you to review.
 # Matching and analysis notebooks are run in place, so they show this week's tables when opened.
-# Their typed "What this shows" text does not change; each notebook prints the dates of the data it used.
+# Their typed findings under each table do not change; each notebook prints the dates of the data it used.
 
 ROOT="/Users/emmamurphy/dataProjects/Advanced/Assignment_2_Advanced_Data"  # the project folder
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"  # the scheduler starts with a bare PATH; geopandas' pyproj finds its map-projection files through Homebrew's `proj`
@@ -52,6 +54,28 @@ run_in_place() {  # run a matching or analysis notebook and save it with its new
   fi
 }
 
+publish() {  # commit this week's data and push it to GitHub, which rebuilds the live site
+  local log="$LOG_DIR/publish_$TS.log"  # its log file
+  local paths=(built-to-sell/static/data output raw_data/dr_horton raw_data/lennar raw_data/toll_brothers raw_data/realtor)  # only the data the job writes
+  if [[ "$(git rev-parse --abbrev-ref HEAD)" != main ]]; then  # the live site is built from main
+    echo "SKIPPED publish: the project is on branch $(git rev-parse --abbrev-ref HEAD), not main" >> "$SUMMARY"  # don't push another branch
+    return 1  # nothing published
+  fi
+  git add -A -- "${paths[@]}" >> "$log" 2>&1  # stage new, changed and removed data files in those folders
+  if git diff --cached --quiet -- "${paths[@]}"; then  # nothing in them changed
+    echo "SKIPPED publish: no data changed this week" >> "$SUMMARY"  # nothing to push
+    return 0  # nothing to do
+  fi
+  # Commit only those folders (--only), so anything else staged or edited by hand is left out.
+  if git commit --only -m "Weekly update: $(date '+%B %-d, %Y') scrapes, tables and app data" -- "${paths[@]}" >> "$log" 2>&1 \
+     && git push origin main >> "$log" 2>&1; then  # commit, then push to GitHub
+    echo "OK      publish (pushed to GitHub; the live site rebuilds in a few minutes)" >> "$SUMMARY"  # note success
+  else
+    echo "FAILED  publish (see publish_$TS.log); the live site keeps last week's data" >> "$SUMMARY"  # note failure
+    return 1  # failure
+  fi
+}
+
 # 1. Scrapers. The three sites are separate, so they run at the same time; each one waits between its own requests.
 run_scraper scrape_dr_horton &  # D.R. Horton (about 40 minutes)
 run_scraper scrape_lennar &  # Lennar (about 20 minutes to 1.5 hours, depending on how many pages it has to retry)
@@ -68,7 +92,6 @@ done
 if [[ $MATCHED == 1 ]]; then  # matching worked
   # 3. Analysis. Each notebook is independent, so one failing doesn't stop the others.
   for nb in compare_existing_home_prices builders_and_construction_pay \
-            test_builder_concentration_and_market_looseness track_builder_prices_over_time \
             test_build_now_risk_and_builders; do  # every analysis notebook
     run_in_place analysis "$nb"  # run it
   done
@@ -83,7 +106,11 @@ if [[ $MATCHED == 1 ]]; then  # matching worked
   echo "Saved output copies to output/archive/$DATE" >> "$SUMMARY"  # note it
 
   # 5. Refresh the news app's data files.
-  run_in_place app export_news_app_data  # writes built-to-sell/static/data/
+  if run_in_place app export_news_app_data; then  # writes built-to-sell/static/data/
+    publish  # 6. commit the data and push it, so the live site updates
+  else
+    echo "SKIPPED publish because the app export failed (the live site keeps last week's data)" >> "$SUMMARY"  # say why
+  fi
 else
   echo "SKIPPED analysis, output archive and app export because a matching notebook failed" >> "$SUMMARY"  # say why nothing else ran
 fi

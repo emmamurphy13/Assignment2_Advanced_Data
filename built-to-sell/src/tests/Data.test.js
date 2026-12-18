@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/svelte';
 import BigNumber from '$lib/components/Data/BigNumber.svelte';
 import CountyCard from '$lib/components/Data/CountyCard.svelte';
 import BarChart from '$lib/components/Data/BarChart.svelte';
+import DotPlot from '$lib/components/Data/DotPlot.svelte';
 import LineChart from '$lib/components/Data/LineChart.svelte';
 
 describe('BigNumber', () => {
@@ -136,6 +137,41 @@ describe('BarChart', () => {
 
   it('hides the legend for one series', () => {
     const { container } = render(BarChart, {
+      props: { rows, series: [series[0]] },
+    });
+    expect(container.querySelector('.chart-legend')).toBeNull();
+  });
+});
+
+describe('DotPlot', () => {
+  const series = [
+    { key: 'a', name: 'Group A', color: '#258f6e' },
+    { key: 'b', name: 'Group B', color: '#9a9a9a' },
+  ];
+  const rows = [
+    { label: 'U.S.', values: { a: 20, b: 28 }, emphasis: true },
+    { label: 'West', values: { a: 31, b: 49 } },
+  ];
+
+  it('renders the title, row labels and value labels', () => {
+    render(DotPlot, {
+      props: { title: 'At risk', rows, series, format: (v) => `${v}%` },
+    });
+    expect(screen.getByText('At risk')).toBeTruthy();
+    expect(screen.getByText('West')).toBeTruthy();
+    expect(screen.getByText('49%')).toBeTruthy();
+  });
+
+  it('draws one dot per value and one line per row', () => {
+    const { container } = render(DotPlot, { props: { rows, series } });
+    expect(container.querySelectorAll('circle.dot').length).toBe(4);
+    expect(container.querySelectorAll('line.gap-line').length).toBe(2);
+  });
+
+  it('shows a legend for two series and hides it for one', () => {
+    render(DotPlot, { props: { rows, series } });
+    expect(screen.getByText('Group A')).toBeTruthy();
+    const { container } = render(DotPlot, {
       props: { rows, series: [series[0]] },
     });
     expect(container.querySelector('.chart-legend')).toBeNull();
